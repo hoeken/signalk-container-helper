@@ -14,8 +14,10 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import type { IncomingMessage } from "node:http";
 import { request } from "node:https";
 import { join, resolve } from "node:path";
+import { Readable } from "node:stream";
 
 /** File name of the staged certificate chain in the directory. */
 export const CERTIFICATE_FILE = "cert.pem";
@@ -142,41 +144,75 @@ export function stagedCertificateDigest(dir: string): string {
 }
 
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+// The limit `fetch` applies.
+const MAX_REDIRECTS = 20;
+
+function getUnverified(
+  url: URL,
+  signal: AbortSignal | undefined,
+): Promise<IncomingMessage> {
+  return new Promise((resolveResponse, reject) => {
+    const req = request(
+      url,
+      { method: "GET", rejectUnauthorized: false, signal },
+      resolveResponse,
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+function toResponse(res: IncomingMessage): Response {
+  const status = res.statusCode ?? 502;
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(res.headers)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item !== undefined) headers.append(name, item);
+    }
+  }
+  if (NULL_BODY_STATUSES.has(status)) {
+    res.resume();
+    return new Response(null, { status, headers });
+  }
+  // Streamed, so a body that is still arriving does not hold the status back.
+  return new Response(Readable.toWeb(res) as ReadableStream<Uint8Array>, {
+    status,
+    headers,
+  });
+}
 
 /**
  * A `GET` for a managed container's own address: `http:` through `fetch`,
  * `https:` without verifying the certificate. The certificate names the
  * boat's hostnames, not `127.0.0.1` or the container address a plugin calls
- * its container on. Pass it as `fetchImpl` to `ManagedContainer` with
- * `readiness.tls`, and use it for the plugin's own calls to the app.
+ * its container on. Like `fetch`, it follows redirects, but only on the same
+ * origin. Pass it as `fetchImpl` to `ManagedContainer` with `readiness.tls`,
+ * and use it for the plugin's own calls to the app.
  */
-export function fetchUnverified(
+export async function fetchUnverified(
   url: string,
   init: { signal?: AbortSignal } = {},
 ): Promise<Response> {
   if (!url.startsWith("https:")) {
     return fetch(url, { signal: init.signal ?? null });
   }
-  return new Promise((resolveResponse, reject) => {
-    const req = request(
-      url,
-      { method: "GET", rejectUnauthorized: false, signal: init.signal },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on("data", (chunk: Buffer) => chunks.push(chunk));
-        res.on("error", reject);
-        res.on("end", () => {
-          const status = res.statusCode ?? 502;
-          resolveResponse(
-            new Response(
-              NULL_BODY_STATUSES.has(status) ? null : Buffer.concat(chunks),
-              { status },
-            ),
-          );
-        });
-      },
-    );
-    req.on("error", reject);
-    req.end();
-  });
+  let current = new URL(url);
+  for (let hops = 0; ; hops++) {
+    const res = await getUnverified(current, init.signal);
+    const location = res.headers.location;
+    const next =
+      location !== undefined && REDIRECT_STATUSES.has(res.statusCode ?? 0)
+        ? new URL(location, current)
+        : undefined;
+    if (
+      next === undefined ||
+      next.origin !== current.origin ||
+      hops === MAX_REDIRECTS
+    ) {
+      return toResponse(res);
+    }
+    res.resume();
+    current = next;
+  }
 }

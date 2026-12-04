@@ -37,8 +37,8 @@ Keeping the list that short is what keeps the supported Node range wide and
 the dependency surface empty. Check before adding another, and never import
 one from a module the UI entry also loads.
 
-The TLS entry (`src/tls.ts`) imports `node:crypto`, `node:fs`, `node:https` and
-`node:path` to copy Signal K's certificate and to fetch from a container without
+The TLS entry (`src/tls.ts`) imports `node:crypto`, `node:fs`, `node:https`,
+`node:path` and `node:stream` (and types from `node:http`) to copy Signal K's certificate and to fetch from a container without
 verifying its certificate. It is separate so those stay off the main entry's
 list: the main entry never imports it, which is why `ManagedContainer` takes
 `fetchUnverified` as `fetchImpl` instead.

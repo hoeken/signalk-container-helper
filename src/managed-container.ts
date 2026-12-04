@@ -536,6 +536,9 @@ export class ManagedContainer {
     const resolved = this.resolveTag(requested);
     const desiredImage = `${image}:${resolved}`;
     const config = buildConfig(resolved);
+    // Read together with the config, so a setting that flips while
+    // ensureRunning waits cannot have readiness poll the other protocol.
+    const scheme = this.readinessScheme();
     const { ensureOptions } = this;
     // The container may change from here until ensureRunning succeeds.
     this.runningAs = undefined;
@@ -595,7 +598,7 @@ export class ManagedContainer {
 
     this.address = null;
     if (this.options.readiness) {
-      this.address = await this.awaitReadiness(resolved, signal);
+      this.address = await this.awaitReadiness(resolved, scheme, signal);
     }
 
     return { manager, tag: resolved, address: this.address };
@@ -628,6 +631,7 @@ export class ManagedContainer {
 
   private async awaitReadiness(
     tag: string,
+    scheme: "http" | "https",
     signal?: AbortSignal,
   ): Promise<string> {
     const readiness = this.options.readiness!;
@@ -638,7 +642,7 @@ export class ManagedContainer {
         `Could not resolve address for ${this.options.name} port ${readiness.port}. Declare the port in signalkAccessiblePorts.`,
       );
     }
-    const base = `${this.readinessScheme()}://${addr}`;
+    const base = `${scheme}://${addr}`;
     const url = `${base}${readiness.path ?? "/"}`;
     this.status(`Waiting for ${this.options.name} to become ready...`);
     try {
@@ -779,6 +783,7 @@ export class ManagedContainer {
     const resolved = this.resolveTag(tag);
     const { image, buildConfig } = this.options;
     const config = buildConfig(resolved);
+    const scheme = this.readinessScheme();
     const legacy = typeof manager.recreate !== "function";
     // The reference the recreate runs, which buildConfig may spell
     // differently from the options. Before 1.12.0 the update always pulls.
@@ -818,7 +823,7 @@ export class ManagedContainer {
           `pull of ${ref} failed, recreating on the image the host has: ${errMsg(pullError.err)}`,
         );
       }
-      return this.recreateInner(manager, config, tag, resolved);
+      return this.recreateInner(manager, config, tag, resolved, scheme);
     });
   }
 
@@ -844,6 +849,7 @@ export class ManagedContainer {
     config: ContainerConfig,
     requested: string,
     resolved: string,
+    scheme: "http" | "https",
   ): Promise<{ tag: string }> {
     const { name, image } = this.options;
     const { ensureOptions } = this;
@@ -888,9 +894,11 @@ export class ManagedContainer {
 
     if (this.options.readiness) {
       const addr = await this.resolveAddress(this.options.readiness.port);
+      // Without a fresh address, keep the last host:port on the protocol
+      // this update applied.
       this.address = addr
-        ? `${this.readinessScheme()}://${addr}`
-        : this.address;
+        ? `${scheme}://${addr}`
+        : (this.address?.replace(/^https?:/, `${scheme}:`) ?? null);
     }
     this.status(`Updated to ${image}:${resolved}`);
     return { tag: resolved };

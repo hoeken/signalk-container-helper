@@ -37,13 +37,13 @@
 
 Node only; see [Serving the app over HTTPS](https.md).
 
-| Export                               | Purpose                                                                                                                                         |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stageSignalkCertificate(app, dir?)` | Copy Signal K's certificate (with the certificates in `ssl-chain.pem`) and key to `dir`, default `<dataDir>/tls`; `null` when Signal K has none |
-| `removeStagedCertificate(dir)`       | Remove the copy                                                                                                                                 |
-| `stagedCertificateDigest(dir)`       | Digest of the staged files, `""` when there are none                                                                                            |
-| `fetchUnverified(url, init?)`        | `GET` for the container's own address: `http:` through `fetch`, `https:` without verifying the certificate                                      |
-| `CERTIFICATE_FILE`, `KEY_FILE`       | The file names inside `dir`                                                                                                                     |
+| Export                               | Purpose                                                                                                                                            |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stageSignalkCertificate(app, dir?)` | Copy Signal K's certificate (with the certificates in `ssl-chain.pem`) and key to `dir`, default `<dataDir>/tls`; `null` when Signal K has none    |
+| `removeStagedCertificate(dir)`       | Remove the copy                                                                                                                                    |
+| `stagedCertificateDigest(dir)`       | Digest of the staged files, `""` when there are none                                                                                               |
+| `fetchUnverified(url, init?)`        | `GET` for the container's own address: `http:` through `fetch`, `https:` without verifying the certificate, following redirects on the same origin |
+| `CERTIFICATE_FILE`, `KEY_FILE`       | The file names inside `dir`                                                                                                                        |
 
 ## Error codes
 

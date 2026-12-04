@@ -568,6 +568,28 @@ describe("ManagedContainer.start", () => {
       expect.anything(),
     );
   });
+
+  it("polls the protocol read with the config, not one flipped during ensureRunning", async () => {
+    const manager = makeManager({ resolveAddress: "127.0.0.1:9010" });
+    let tls = false;
+    manager.ensureRunning = vi.fn(async () => {
+      tls = true;
+    }) as never;
+    installManager(manager);
+    const fetchImpl = okFetch();
+    const { container } = makeContainer({
+      readiness: { port: 9000, maxMs: 200, tls: () => tls },
+      fetchImpl,
+    });
+
+    const result = await container.start("1.0.0");
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "http://127.0.0.1:9010/",
+      expect.anything(),
+    );
+    expect(result.address).toBe("http://127.0.0.1:9010");
+  });
 });
 
 describe("ManagedContainer.stop", () => {
@@ -664,6 +686,23 @@ describe("ManagedContainer.applyUpdate", () => {
       fetchImpl: okFetch(),
     });
     await container.start("1.0.0");
+
+    await container.applyUpdate("2.0.0");
+
+    expect(container.address).toBe("https://127.0.0.1:9010");
+  });
+
+  it("moves the last address to the protocol an update applied when it cannot resolve a new one", async () => {
+    const manager = makeManager({ resolveAddress: "127.0.0.1:9010" });
+    installManager(manager);
+    let tls = false;
+    const { container } = makeContainer({
+      readiness: { port: 9000, maxMs: 200, tls: () => tls },
+      fetchImpl: okFetch(),
+    });
+    await container.start("1.0.0");
+    manager.resolveContainerAddress = vi.fn(async () => null) as never;
+    tls = true;
 
     await container.applyUpdate("2.0.0");
 

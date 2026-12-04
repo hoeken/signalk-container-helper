@@ -177,6 +177,29 @@ describe("fetchUnverified", () => {
     url: string | undefined,
     res: import("node:http").ServerResponse,
   ) => {
+    if (url === "/moved") {
+      res.writeHead(302, { location: "/health" }).end();
+      return;
+    }
+    if (url === "/away") {
+      res
+        .writeHead(302, { location: "https://elsewhere.invalid/health" })
+        .end();
+      return;
+    }
+    if (url === "/created") {
+      res.writeHead(201, { location: "/health" }).end();
+      return;
+    }
+    if (url === "/loop") {
+      res.writeHead(307, { location: "/loop" }).end();
+      return;
+    }
+    if (url === "/slow") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.write("first part");
+      return;
+    }
     if (url === "/empty") {
       res.writeHead(204).end();
       return;
@@ -200,6 +223,97 @@ describe("fetchUnverified", () => {
 
     expect(res.ok).toBe(true);
     expect(await res.json()).toEqual({ ready: true });
+  });
+
+  it("keeps the response headers", async () => {
+    const base = await listen(
+      createServer(
+        { cert: SELF_SIGNED_CERT, key: SELF_SIGNED_KEY },
+        (req, res) => answer(req.url, res),
+      ),
+      "https",
+    );
+
+    const res = await fetchUnverified(`${base}/health`);
+
+    expect(res.headers.get("content-type")).toBe("application/json");
+  });
+
+  it("follows a redirect on the same origin", async () => {
+    const base = await listen(
+      createServer(
+        { cert: SELF_SIGNED_CERT, key: SELF_SIGNED_KEY },
+        (req, res) => answer(req.url, res),
+      ),
+      "https",
+    );
+
+    const res = await fetchUnverified(`${base}/moved`);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ready: true });
+  });
+
+  it("does not follow a redirect to another origin", async () => {
+    const base = await listen(
+      createServer(
+        { cert: SELF_SIGNED_CERT, key: SELF_SIGNED_KEY },
+        (req, res) => answer(req.url, res),
+      ),
+      "https",
+    );
+
+    const res = await fetchUnverified(`${base}/away`);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      "https://elsewhere.invalid/health",
+    );
+  });
+
+  it("follows only redirect statuses", async () => {
+    const base = await listen(
+      createServer(
+        { cert: SELF_SIGNED_CERT, key: SELF_SIGNED_KEY },
+        (req, res) => answer(req.url, res),
+      ),
+      "https",
+    );
+
+    expect((await fetchUnverified(`${base}/created`)).status).toBe(201);
+  });
+
+  it("stops following a redirect loop", async () => {
+    const base = await listen(
+      createServer(
+        { cert: SELF_SIGNED_CERT, key: SELF_SIGNED_KEY },
+        (req, res) => answer(req.url, res),
+      ),
+      "https",
+    );
+
+    expect((await fetchUnverified(`${base}/loop`)).status).toBe(307);
+  });
+
+  it("answers once the headers arrive, while the body still streams", async () => {
+    const base = await listen(
+      createServer(
+        { cert: SELF_SIGNED_CERT, key: SELF_SIGNED_KEY },
+        (req, res) => answer(req.url, res),
+      ),
+      "https",
+    );
+
+    const res = await fetchUnverified(`${base}/slow`, {
+      signal: AbortSignal.timeout(2_000),
+    });
+
+    expect(res.ok).toBe(true);
+    const reader = res.body!.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe(
+      "first part",
+    );
+    await reader.cancel();
   });
 
   it("answers a status without a body", async () => {

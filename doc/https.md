@@ -11,13 +11,13 @@ certificate Signal K serves. That is the one Signal K generated when SSL was
 turned on, or one [signalk-ssl](https://github.com/dirkwa/signalk-ssl) issued,
 so a device that trusts Signal K trusts your app too.
 
-| Export                               | Purpose                                                                                                                                         |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stageSignalkCertificate(app, dir?)` | Copy Signal K's certificate (with the certificates in `ssl-chain.pem`) and key to `dir`, default `<dataDir>/tls`; `null` when Signal K has none |
-| `removeStagedCertificate(dir)`       | Remove the copy, for when the operator turns HTTPS off                                                                                          |
-| `stagedCertificateDigest(dir)`       | Digest of the staged files, `""` when there are none — for a recreate hash                                                                      |
-| `fetchUnverified(url, init?)`        | `GET` for the container's own address: `http:` through `fetch`, `https:` without verifying the certificate                                      |
-| `CERTIFICATE_FILE`, `KEY_FILE`       | The file names inside `dir`                                                                                                                     |
+| Export                               | Purpose                                                                                                                                            |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stageSignalkCertificate(app, dir?)` | Copy Signal K's certificate (with the certificates in `ssl-chain.pem`) and key to `dir`, default `<dataDir>/tls`; `null` when Signal K has none    |
+| `removeStagedCertificate(dir)`       | Remove the copy, for when the operator turns HTTPS off                                                                                             |
+| `stagedCertificateDigest(dir)`       | Digest of the staged files, `""` when there are none — for a recreate hash                                                                         |
+| `fetchUnverified(url, init?)`        | `GET` for the container's own address: `http:` through `fetch`, `https:` without verifying the certificate, following redirects on the same origin |
+| `CERTIFICATE_FILE`, `KEY_FILE`       | The file names inside `dir`                                                                                                                        |
 
 The entry point is Node only and imports Node builtins, which the main entry
 keeps to a short list. That is why `ManagedContainer` takes `fetchUnverified` as
