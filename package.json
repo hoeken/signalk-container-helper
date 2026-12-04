@@ -17,6 +17,10 @@
     "./ui": {
       "types": "./dist/ui/index.d.ts",
       "import": "./dist/ui/index.js"
+    },
+    "./tls": {
+      "types": "./dist/tls.d.ts",
+      "import": "./dist/tls.js"
     }
   },
   "sideEffects": false,

@@ -190,18 +190,19 @@ so the manager can't see them — and "running" isn't "healthy" anyway.
 
 ## What do I need for…
 
-| You want to                                               | Use                                            | Read                                                                              |
-| --------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------- |
-| Mount your plugin's own data directory into the container | `resolveMount()`                               | [Mounts](doc/mounts-and-devices.md#mounting-your-plugins-own-data-directory)      |
-| Pass a GPU or another host device to the container        | `probeHostDevice()`                            | [Host devices](doc/mounts-and-devices.md#devices-on-the-host)                     |
-| Follow a USB device that is unplugged and plugged back in | `listHostSerialDevices()`, `watchHostDevice()` | [USB devices](doc/mounts-and-devices.md#usb-devices-that-come-and-go)             |
-| Let the operator run the service on another machine       | `resolveEndpoint()`, `managedModeSchema()`     | [Managed or self-hosted](doc/self-hosted.md)                                      |
-| Build the config panel                                    | `signalk-container-helper/ui`                  | [Config panel](doc/config-panel.md)                                               |
-| Keep trying until the container comes up                  | `readinessRetry`, `retryForever()`             | [Retrying forever](doc/managed-container.md#retrying-forever)                     |
-| Cancel a start or an update                               | the `signal` option                            | [Cancelling](doc/managed-container.md#cancelling-an-operation)                    |
-| Update a container on `latest` after your plugin updates  | `updateImageAfterPluginUpdate()`               | [Image update](doc/managed-container.md#updating-the-image-after-a-plugin-update) |
-| Tell errors apart                                         | `ContainerHelperError.code`                    | [Error codes](doc/api.md#error-codes)                                             |
-| See every export                                          |                                                | [API reference](doc/api.md)                                                       |
+| You want to                                               | Use                                             | Read                                                                              |
+| --------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------- |
+| Mount your plugin's own data directory into the container | `resolveMount()`                                | [Mounts](doc/mounts-and-devices.md#mounting-your-plugins-own-data-directory)      |
+| Pass a GPU or another host device to the container        | `probeHostDevice()`                             | [Host devices](doc/mounts-and-devices.md#devices-on-the-host)                     |
+| Follow a USB device that is unplugged and plugged back in | `listHostSerialDevices()`, `watchHostDevice()`  | [USB devices](doc/mounts-and-devices.md#usb-devices-that-come-and-go)             |
+| Let the operator run the service on another machine       | `resolveEndpoint()`, `managedModeSchema()`      | [Managed or self-hosted](doc/self-hosted.md)                                      |
+| Build the config panel                                    | `signalk-container-helper/ui`                   | [Config panel](doc/config-panel.md)                                               |
+| Serve the app over HTTPS with Signal K's certificate      | `signalk-container-helper/tls`, `readiness.tls` | [HTTPS](doc/https.md)                                                             |
+| Keep trying until the container comes up                  | `readinessRetry`, `retryForever()`              | [Retrying forever](doc/managed-container.md#retrying-forever)                     |
+| Cancel a start or an update                               | the `signal` option                             | [Cancelling](doc/managed-container.md#cancelling-an-operation)                    |
+| Update a container on `latest` after your plugin updates  | `updateImageAfterPluginUpdate()`                | [Image update](doc/managed-container.md#updating-the-image-after-a-plugin-update) |
+| Tell errors apart                                         | `ContainerHelperError.code`                     | [Error codes](doc/api.md#error-codes)                                             |
+| See every export                                          |                                                 | [API reference](doc/api.md)                                                       |
 
 ## Design rules inherited from the reference plugins
 

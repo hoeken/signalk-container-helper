@@ -33,6 +33,18 @@
 | `ContainerHelperError`                                  | Typed error with `code` and `reported`                                                                                                                                                                                                                                                                        |
 | Types                                                   | Local mirror of signalk-container's public API — `ContainerManagerApi`, `ContainerConfig`, `EnsureRunningOptions`, `UpdateServiceApi`, … — its shapes are checked against `signalk-container/types` (≥ 1.38.0) by the typecheck in `npm test`, its JSDoc is not. Feature-detected members stay optional here. |
 
+### `signalk-container-helper/tls`
+
+Node only; see [Serving the app over HTTPS](https.md).
+
+| Export                               | Purpose                                                                                                                                            |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stageSignalkCertificate(app, dir?)` | Copy Signal K's certificate (with the certificates in `ssl-chain.pem`) and key to `dir`, default `<dataDir>/tls`; `null` when Signal K has none    |
+| `removeStagedCertificate(dir)`       | Remove the copy                                                                                                                                    |
+| `stagedCertificateDigest(dir)`       | Digest of the staged files, `""` when there are none                                                                                               |
+| `fetchUnverified(url, init?)`        | `GET` for the container's own address: `http:` through `fetch`, `https:` without verifying the certificate, following redirects on the same origin |
+| `CERTIFICATE_FILE`, `KEY_FILE`       | The file names inside `dir`                                                                                                                        |
+
 ## Error codes
 
 `ContainerHelperError.code` values thrown by `start()` / `applyUpdate()`:

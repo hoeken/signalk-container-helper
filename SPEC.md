@@ -174,8 +174,8 @@ container.registerUpdateRoutes(router, { onApplied })  // GET check / POST apply
 5. Register with the update service (non-fatal; `currentTag` defaults to a live getter
    of the last started tag).
 6. If `readiness` is configured: resolve the address (throws `'address-unresolved'`
-   if impossible) and poll `http://<addr><path>` until ready (throws `'not-ready'` on
-   deadline).
+   if impossible) and poll `http://<addr><path>` (`https://` with `readiness.tls`)
+   until ready (throws `'not-ready'` on deadline).
 
 The helper emits progress via `setPluginStatus` ("Waiting for…", "Starting…",
 "Recreating…") but **never sets the final "Running" status** — the plugin owns that.

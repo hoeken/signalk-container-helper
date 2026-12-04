@@ -527,6 +527,69 @@ describe("ManagedContainer.start", () => {
 
     expect((err as ContainerHelperError).code).toBe("not-ready");
   });
+
+  it("polls https and reports an https address for an app serving TLS", async () => {
+    const manager = makeManager({ resolveAddress: "127.0.0.1:9010" });
+    installManager(manager);
+    const fetchImpl = okFetch();
+    const { container } = makeContainer({
+      readiness: { port: 9000, path: "/api/health", maxMs: 200, tls: true },
+      fetchImpl,
+    });
+
+    const result = await container.start("1.0.0");
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://127.0.0.1:9010/api/health",
+      expect.anything(),
+    );
+    expect(result.address).toBe("https://127.0.0.1:9010");
+  });
+
+  it("reads a tls function on every start", async () => {
+    const manager = makeManager({ resolveAddress: "127.0.0.1:9010" });
+    installManager(manager);
+    const fetchImpl = okFetch();
+    let tls = true;
+    const { container } = makeContainer({
+      readiness: { port: 9000, maxMs: 200, tls: () => tls },
+      fetchImpl,
+    });
+
+    expect((await container.start("1.0.0")).address).toBe(
+      "https://127.0.0.1:9010",
+    );
+    tls = false;
+    expect((await container.start("1.0.0")).address).toBe(
+      "http://127.0.0.1:9010",
+    );
+    expect(fetchImpl).toHaveBeenLastCalledWith(
+      "http://127.0.0.1:9010/",
+      expect.anything(),
+    );
+  });
+
+  it("polls the protocol read with the config, not one flipped during ensureRunning", async () => {
+    const manager = makeManager({ resolveAddress: "127.0.0.1:9010" });
+    let tls = false;
+    manager.ensureRunning = vi.fn(async () => {
+      tls = true;
+    }) as never;
+    installManager(manager);
+    const fetchImpl = okFetch();
+    const { container } = makeContainer({
+      readiness: { port: 9000, maxMs: 200, tls: () => tls },
+      fetchImpl,
+    });
+
+    const result = await container.start("1.0.0");
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "http://127.0.0.1:9010/",
+      expect.anything(),
+    );
+    expect(result.address).toBe("http://127.0.0.1:9010");
+  });
 });
 
 describe("ManagedContainer.stop", () => {
@@ -613,6 +676,37 @@ describe("ManagedContainer.applyUpdate", () => {
     expect(manager.pullImage).not.toHaveBeenCalled();
     expect(result.tag).toBe("2.0.0");
     expect(container.lastStartedTag).toBe("2.0.0");
+  });
+
+  it("keeps the https address of an app serving TLS", async () => {
+    const manager = makeManager({ resolveAddress: "127.0.0.1:9010" });
+    installManager(manager);
+    const { container } = makeContainer({
+      readiness: { port: 9000, maxMs: 200, tls: true },
+      fetchImpl: okFetch(),
+    });
+    await container.start("1.0.0");
+
+    await container.applyUpdate("2.0.0");
+
+    expect(container.address).toBe("https://127.0.0.1:9010");
+  });
+
+  it("moves the last address to the protocol an update applied when it cannot resolve a new one", async () => {
+    const manager = makeManager({ resolveAddress: "127.0.0.1:9010" });
+    installManager(manager);
+    let tls = false;
+    const { container } = makeContainer({
+      readiness: { port: 9000, maxMs: 200, tls: () => tls },
+      fetchImpl: okFetch(),
+    });
+    await container.start("1.0.0");
+    manager.resolveContainerAddress = vi.fn(async () => null) as never;
+    tls = true;
+
+    await container.applyUpdate("2.0.0");
+
+    expect(container.address).toBe("https://127.0.0.1:9010");
   });
 
   it("pulls the tag before the recreate when asked to", async () => {

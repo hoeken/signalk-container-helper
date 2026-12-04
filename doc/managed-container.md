@@ -19,7 +19,8 @@ What `start()` does for you, in order:
 6. **Resolves the address** for your `readiness.port` — with a fallback that parses
    `listContainers()` port bindings, because `resolveContainerAddress` can return a
    stale port after recreates.
-7. **Waits for HTTP readiness** — "container running" ≠ "app ready".
+7. **Waits for HTTP readiness** — "container running" ≠ "app ready". With
+   `readiness.tls` it polls `https://`; see [Serving the app over HTTPS](https.md).
 
 Progress is reported through `app.setPluginStatus`; the final "Running" message is
 yours to set. Fatal failures throw a typed `ContainerHelperError` _after_ reporting
