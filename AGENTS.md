@@ -11,12 +11,13 @@ plugin. It is a **library**, not an application — every constraint declared he
 is inherited by every consuming plugin, so widening or tightening one is a
 user-facing decision, not an implementation detail.
 
-Two entry points, deliberately separated:
+Three entry points, deliberately separated:
 
-| Entry | Import                        | Runtime | Dependencies                                      |
-| ----- | ----------------------------- | ------- | ------------------------------------------------- |
-| main  | `signalk-container-helper`    | Node    | none — zero-dependency, two Node builtins (below) |
-| UI    | `signalk-container-helper/ui` | browser | `react` (optional peer, `>=17`)                   |
+| Entry | Import                         | Runtime | Dependencies                                      |
+| ----- | ------------------------------ | ------- | ------------------------------------------------- |
+| main  | `signalk-container-helper`     | Node    | none — zero-dependency, two Node builtins (below) |
+| UI    | `signalk-container-helper/ui`  | browser | `react` (optional peer, `>=17`)                   |
+| TLS   | `signalk-container-helper/tls` | Node    | none — Node builtins only (below)                 |
 
 The main entry imports **two Node builtins**, each in one module:
 
@@ -35,6 +36,12 @@ The main entry imports **two Node builtins**, each in one module:
 Keeping the list that short is what keeps the supported Node range wide and
 the dependency surface empty. Check before adding another, and never import
 one from a module the UI entry also loads.
+
+The TLS entry (`src/tls.ts`) imports `node:crypto`, `node:fs`, `node:https` and
+`node:path` to copy Signal K's certificate and to fetch from a container without
+verifying its certificate. It is separate so those stay off the main entry's
+list: the main entry never imports it, which is why `ManagedContainer` takes
+`fetchUnverified` as `fetchImpl` instead.
 
 ## Layout
 

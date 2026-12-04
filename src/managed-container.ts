@@ -48,6 +48,14 @@ export interface ReadinessOptions {
   intervalMs?: number;
   /** Per-request timeout. Default 2_000. */
   requestTimeoutMs?: number;
+  /**
+   * The app serves TLS on `port`: readiness polls `https://` and `address`
+   * starts with `https://`. A function is read on every start and update, for
+   * an option the operator turns on and off without a new instance. The
+   * certificate rarely names the container's address, so pass
+   * `fetchUnverified` from `signalk-container-helper/tls` as `fetchImpl`.
+   */
+  tls?: boolean | (() => boolean);
 }
 
 export interface ManagedUpdateOptions {
@@ -116,7 +124,10 @@ export interface ManagedContainerOptions {
   ensureOptions?: EnsureRunningOptions;
   /** Suppress setPluginStatus progress lines. Default false. */
   quiet?: boolean;
-  /** Injectable fetch for tests. */
+  /**
+   * Fetch for the readiness poll; global `fetch` by default. With
+   * `readiness.tls`, pass `fetchUnverified` from `signalk-container-helper/tls`.
+   */
   fetchImpl?: FetchLike;
 }
 
@@ -210,7 +221,7 @@ export interface StartResult {
   manager: ContainerManagerApi;
   /** The resolved tag that was started. */
   tag: string;
-  /** "http://host:port" when readiness was configured, else null. */
+  /** "http://host:port" ("https://" with `readiness.tls`) when readiness was configured, else null. */
   address: string | null;
 }
 
@@ -275,7 +286,7 @@ export class ManagedContainer {
   manager: ContainerManagerApi | undefined;
   /** Tag most recently started or applied (resolved form). */
   lastStartedTag: string | undefined;
-  /** "http://host:port" once readiness resolved an address. */
+  /** "http://host:port" ("https://" with `readiness.tls`) once readiness resolved an address. */
   address: string | null = null;
 
   private updatesRegistered = false;
@@ -627,7 +638,7 @@ export class ManagedContainer {
         `Could not resolve address for ${this.options.name} port ${readiness.port}. Declare the port in signalkAccessiblePorts.`,
       );
     }
-    const base = `http://${addr}`;
+    const base = `${this.readinessScheme()}://${addr}`;
     const url = `${base}${readiness.path ?? "/"}`;
     this.status(`Waiting for ${this.options.name} to become ready...`);
     try {
@@ -649,6 +660,13 @@ export class ManagedContainer {
       );
     }
     return base;
+  }
+
+  private readinessScheme(): "http" | "https" {
+    const tls = this.options.readiness?.tls;
+    return (typeof tls === "function" ? tls() : tls) === true
+      ? "https"
+      : "http";
   }
 
   /**
@@ -870,7 +888,9 @@ export class ManagedContainer {
 
     if (this.options.readiness) {
       const addr = await this.resolveAddress(this.options.readiness.port);
-      this.address = addr ? `http://${addr}` : this.address;
+      this.address = addr
+        ? `${this.readinessScheme()}://${addr}`
+        : this.address;
     }
     this.status(`Updated to ${image}:${resolved}`);
     return { tag: resolved };
